@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { Fragment, useContext } from "react";
 import {
   FaGithub,
   FaLinkedin,
@@ -11,7 +11,8 @@ import { MdEmail, MdLocationOn, MdPhone } from "react-icons/md";
 import { CgWebsite } from "react-icons/cg";
 import { ResumeContext } from "../../pages/builder";
 import ContactInfo from "./ContactInfo";
-import DateRange from "../utility/DateRange";
+import DateRange, { formatDateRange } from "../utility/DateRange";
+import { groupConsecutive } from "../utility/groupConsecutive";
 import Language from "./Language";
 import Certification from "./Certification";
 
@@ -35,10 +36,15 @@ const toLines = (text) =>
     ? text.split("\n").map((s) => s.trim()).filter(Boolean)
     : [];
 
-// Static template for ATS: no drag-and-drop or editable headings. Two layouts share the
-// same section renderers; DOM order = text order in the PDF.
+// Static template for ATS: no drag-and-drop or editable headings. Layouts "two" and "single"
+// share the same section renderers; "recruiter" has its own Work Experience, Projects and
+// Education renderers and shares Skills, Certifications and Languages. DOM order = text order
+// in the PDF.
 // layout="two": header, summary, left column (grid), then right column.
 // layout="single": header, summary, then the sections one after another.
+// layout="recruiter": header, summary, then Skills, Work Experience, Projects, Education,
+// Certifications, Languages; job title and dates on one line, consecutive roles at the same
+// company grouped under one company line.
 const TemplateATS = ({ layout = "two" }) => {
   const { resumeData } = useContext(ResumeContext);
 
@@ -194,6 +200,126 @@ const TemplateATS = ({ layout = "two" }) => {
       </div>
     ) : null;
 
+  // Recruiter layout: bold title on the left, dates on the right of the same line.
+  const renderEntryHeading = (title, startYear, endYear, textClass) => {
+    const dates = formatDateRange(startYear, endYear);
+    return (
+      <div className={`${textClass} flex justify-between items-baseline gap-x-4`}>
+        <p className="i-bold">{title}</p>
+        {dates && <p className="whitespace-nowrap shrink-0">{dates}</p>}
+      </div>
+    );
+  };
+
+  const renderWorkExperienceRecruiter = () =>
+    workExperience.length > 0 ? (
+      <div>
+        <h2 className="section-title mb-1 border-b-2 border-gray-300 break-after-avoid">
+          Work Experience
+        </h2>
+        {groupConsecutive(workExperience, (item) => item.company).map((group, groupIndex) => {
+          const isBlock = group.items.length > 1;
+          return (
+            <div key={groupIndex} className="mb-1">
+              {group.items.map((item, index) => {
+                const lines = toLines(item.keyAchievements);
+                return (
+                  <div key={index} className={index > 0 ? "mt-1" : undefined}>
+                    <div className="break-inside-avoid break-after-avoid">
+                      {isBlock && index === 0 && (
+                        <p className="content">{group.label}</p>
+                      )}
+                      {renderEntryHeading(item.position, item.startYear, item.endYear, "content")}
+                      {!isBlock && group.label && <p className="content">{group.label}</p>}
+                    </div>
+                    {item.description?.trim() && (
+                      <p className="content break-inside-avoid break-after-avoid">{item.description}</p>
+                    )}
+                    {lines.length > 0 && (
+                      <ul className="list-disc ul-padding content">
+                        {lines.map((line, lineIndex) => (
+                          <li key={lineIndex} className="break-inside-avoid">
+                            {line}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    ) : null;
+
+  const renderProjectsRecruiter = () =>
+    projects.length > 0 ? (
+      <div>
+        <h2 className="section-title mb-1 border-b-2 border-gray-300 break-after-avoid">
+          Projects
+        </h2>
+        {projects.map((item, index) => {
+          const lines = toLines(item.keyAchievements);
+          const link = cleanLink(item.link);
+          return (
+            <div key={index} className="mb-1">
+              <div className="break-inside-avoid break-after-avoid">
+                {renderEntryHeading(item.name, item.startYear, item.endYear, "content")}
+                {link && (
+                  <p className="sub-content">
+                    <a
+                      href={`https://${link}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600"
+                    >
+                      {link}
+                    </a>
+                  </p>
+                )}
+              </div>
+              {item.description?.trim() && (
+                <p className="content break-inside-avoid break-after-avoid">{item.description}</p>
+              )}
+              {lines.length > 0 && (
+                <ul className="list-disc ul-padding content">
+                  {lines.map((line, lineIndex) => (
+                    <li key={lineIndex} className="break-inside-avoid">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    ) : null;
+
+  const renderEducationRecruiter = () =>
+    education.length > 0 ? (
+      <div className="break-inside-avoid">
+        <h2 className="section-title mb-1 border-b-2 border-gray-300 break-after-avoid">
+          Education
+        </h2>
+        {groupConsecutive(education, (item) => item.school).map((group, groupIndex) => {
+          const isBlock = group.items.length > 1;
+          return (
+            <div key={groupIndex} className="mb-1 break-inside-avoid">
+              {isBlock && <p className="sub-content">{group.label}</p>}
+              {group.items.map((item, index) => (
+                <Fragment key={index}>
+                  {renderEntryHeading(item.degree, item.startYear, item.endYear, "sub-content")}
+                </Fragment>
+              ))}
+              {!isBlock && group.label && <p className="sub-content">{group.label}</p>}
+            </div>
+          );
+        })}
+      </div>
+    ) : null;
+
   const twoColumnHeader = (
     <div className="text-center mb-2">
       <h1 className="name">{resumeData.name}</h1>
@@ -284,7 +410,16 @@ const TemplateATS = ({ layout = "two" }) => {
   );
 
   const body =
-    layout === "single" ? (
+    layout === "recruiter" ? (
+      <div className="space-y-2">
+        {renderSkills()}
+        {renderWorkExperienceRecruiter()}
+        {renderProjectsRecruiter()}
+        {renderEducationRecruiter()}
+        {renderCertifications()}
+        {renderLanguages()}
+      </div>
+    ) : layout === "single" ? (
       <div className="space-y-2">
         {renderSkills()}
         {renderWorkExperience()}
@@ -310,7 +445,7 @@ const TemplateATS = ({ layout = "two" }) => {
 
   return (
     <div className="w-full h-full resume-page p-4">
-      {layout === "single" ? singleHeader : twoColumnHeader}
+      {layout === "two" ? twoColumnHeader : singleHeader}
       <hr className="border-dashed my-2" />
       {summary.trim() && (
         <div className="mb-2">

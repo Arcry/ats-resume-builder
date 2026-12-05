@@ -16,6 +16,11 @@ export const TEMPLATES = [
     label: "Single column",
     title: "Single column: static layout, PDF text in reading order",
   },
+  {
+    id: "recruiter",
+    label: "Recruiter",
+    title: "Recruiter: one column, job title and dates on one line, roles at one company grouped, PDF text in reading order",
+  },
 ];
 
 // Empty accent/background = default look (no colour override).
