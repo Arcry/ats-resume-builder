@@ -417,6 +417,8 @@ const Preview = () => {
                 </div>
               </div>
             </div>
+          ) : currentTemplate === "recruiter" ? (
+            <TemplateATS layout="recruiter" />
           ) : (
             <TemplateATS layout="single" />
           )}
